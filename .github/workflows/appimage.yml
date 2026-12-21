@@ -1,4 +1,4 @@
-name: AppImage
+name: Linux packages
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
       - 'v*'
 
 jobs:
-  appimage:
+  linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,12 +22,14 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Build AppImage
-        run: npx electron-builder --linux AppImage --x64 --publish never
+      - name: Build AppImage and deb
+        run: npx electron-builder --linux --x64 --publish never
 
-      - name: Upload AppImage
+      - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
-          name: Platinum-AppImage
-          path: release/*.AppImage
+          name: Platinum-Linux
+          path: |
+            release/*.AppImage
+            release/*.deb
           if-no-files-found: error

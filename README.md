@@ -190,12 +190,11 @@ npm run dist:win
 
 ### Linux
 
-```bash
-npm run dist          # AppImage + .deb
-npm run dist:appimage # только AppImage
-```
+Готовые пакеты прилагаются к [релизу](https://github.com/murrrrmirr11/Platinum/releases/latest): `Platinum-<версия>.AppImage` (универсальный) и `Platinum_<версия>_amd64.deb` (для Debian/Ubuntu и производных).
 
-Результат — `Platinum-<версия>.AppImage` и `.deb` в `release/`. Иконка и desktop-метаданные находятся в `build/` и `package.json`. Сборка AppImage на Windows не поддерживается — используйте Linux, Docker или workflow **.github/workflows/appimage.yml** в GitHub Actions (собирает AppImage на `ubuntu-latest` и отдаёт артефактом).
+AppImage: скачайте, сделайте исполняемым (`chmod +x Platinum-*.AppImage`) и запустите. `.deb`: `sudo apt install ./Platinum_*.deb`.
+
+Сборка локально: `npm run dist` (AppImage + deb) или `npm run dist:appimage` (только AppImage). Сборка AppImage на Windows не поддерживается — используйте Linux, Docker или workflow **.github/workflows/appimage.yml** в GitHub Actions (собирает оба пакета на `ubuntu-latest` и отдаёт артефактом).
 
 ## Где хранятся данные
 
