@@ -106,8 +106,10 @@ export const api = {
 
   me: () => request<AccountPayload>('/api/me'),
 
-  updateMe: (patch: { displayName?: string; accent?: string }) =>
+  updateMe: (patch: { displayName?: string; accent?: string; avatar?: string; banner?: string }) =>
     request<AccountPayload>('/api/me', { method: 'PATCH', body: body(patch) }),
+
+  users: () => request<{ users: User[] }>('/api/users'),
 
   home: () => request<HomeFeed>('/api/home'),
 

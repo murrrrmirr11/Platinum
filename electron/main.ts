@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, shell, session, dialog } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import { Db } from './db';
 import { YtDlp } from './ytdlp';
 import { createApiServer } from './server';
@@ -398,6 +399,32 @@ function registerIpc() {
 
   ipcMain.handle('app:show-item', (_event, target: unknown) => {
     if (typeof target === 'string') shell.showItemInFolder(target);
+  });
+
+  ipcMain.handle('app:pick-image', async () => {
+    const win = BrowserWindow.getFocusedWindow();
+    const result = await dialog.showOpenDialog(win || BrowserWindow.getAllWindows()[0], {
+      title: 'Выбрать изображение',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Изображения', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] },
+        { name: 'Все файлы', extensions: ['*'] },
+      ],
+    });
+    if (result.canceled || !result.filePaths[0]) return null;
+    const file = result.filePaths[0];
+    const stat = await fsp.stat(file);
+    if (stat.size > 3 * 1024 * 1024) throw new Error('Файл больше 3 МБ');
+    const mime =
+      /\.jpe?g$/i.test(file)
+        ? 'image/jpeg'
+        : /\.webp$/i.test(file)
+          ? 'image/webp'
+          : /\.gif$/i.test(file)
+            ? 'image/gif'
+            : 'image/png';
+    const data = (await fsp.readFile(file)).toString('base64');
+    return `data:${mime};base64,${data}`;
   });
 }
 

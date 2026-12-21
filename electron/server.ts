@@ -818,7 +818,7 @@ export function createApiServer(ctx: ServerContext) {
 
     if (pathname === '/api/me' && method === 'PATCH') {
       const body = await readJson(req);
-      const patch: { displayName?: string; accent?: string } = {};
+      const patch: { displayName?: string; accent?: string; avatar?: string; banner?: string } = {};
       if (body.displayName !== undefined) {
         const name = String(body.displayName).trim().slice(0, 40);
         if (!name) throw new HttpError(400, 'Имя не может быть пустым');
@@ -829,6 +829,22 @@ export function createApiServer(ctx: ServerContext) {
         if (!/^#[0-9a-fA-F]{6}$/.test(accent)) throw new HttpError(400, 'Некорректный цвет');
         patch.accent = accent;
       }
+      const art = (value: unknown): string | undefined => {
+        if (value === undefined) return undefined;
+        if (value === null || value === '') return '';
+        const text = String(value);
+        // Data URLs from the local image picker, or remote http(s) images.
+        if (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(text)) {
+          if (text.length > 4_000_000) throw new HttpError(400, 'Изображение слишком большое (максимум 3 МБ)');
+          return text;
+        }
+        if (/^https?:\/\/\S{1,900}$/i.test(text)) return text;
+        throw new HttpError(400, 'Некорректное изображение');
+      };
+      const avatar = art(body.avatar);
+      const banner = art(body.banner);
+      if (avatar !== undefined) patch.avatar = avatar;
+      if (banner !== undefined) patch.banner = banner;
       db.updateUser(userId, patch);
       return json(res, 200, accountPayload(db.findUserById(userId)!));
     }
@@ -836,6 +852,10 @@ export function createApiServer(ctx: ServerContext) {
     if (pathname === '/api/ytdlp/update' && method === 'POST') {
       ytdlp.update().catch(() => undefined);
       return json(res, 202, ytdlp.status());
+    }
+
+    if (pathname === '/api/users' && method === 'GET') {
+      return json(res, 200, { users: db.listUsers() });
     }
 
     if (pathname === '/api/library' && method === 'GET') {

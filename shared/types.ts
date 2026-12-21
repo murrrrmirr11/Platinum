@@ -39,6 +39,11 @@ export interface User {
   accent: string;
   isGuest: boolean;
   createdAt: number;
+  /** Avatar/banner as a data URL or remote image URL. */
+  avatar?: string;
+  banner?: string;
+  /** Set by the app for the main developer account. */
+  role?: 'developer';
 }
 
 export interface AuthResponse {

@@ -12,6 +12,7 @@ import type {
 } from '../shared/types';
 
 const ACCENTS = ['#C9B8FF', '#B9E6C9', '#F3C9B8', '#B8D8F3', '#E8D7A8', '#F0B8C8'];
+const DEVELOPER_ID = 'dd93823c-293e-4451-a6d1-da648d83d172';
 
 type Row = Record<string, any>;
 
@@ -127,6 +128,17 @@ export class Db {
         updated_at INTEGER NOT NULL
       );
     `);
+
+    // Profile artwork was added after the initial schema.
+    const columns = new Set(
+      (this.db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).map((c) => c.name),
+    );
+    if (!columns.has('avatar')) {
+      this.db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''");
+    }
+    if (!columns.has('banner')) {
+      this.db.exec("ALTER TABLE users ADD COLUMN banner TEXT NOT NULL DEFAULT ''");
+    }
   }
 
   private cleanupSessions() {
@@ -198,24 +210,44 @@ export class Db {
       .run('guest', 'guest', 'Гость', ACCENTS[0], now()) && this.findUserById('guest')!;
   }
 
-  updateUser(id: string, patch: { displayName?: string; accent?: string }) {
+  updateUser(
+    id: string,
+    patch: { displayName?: string; accent?: string; avatar?: string; banner?: string },
+  ) {
     if (patch.displayName !== undefined) {
       this.db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(patch.displayName, id);
     }
     if (patch.accent !== undefined) {
       this.db.prepare('UPDATE users SET accent = ? WHERE id = ?').run(patch.accent, id);
     }
+    if (patch.avatar !== undefined) {
+      this.db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(patch.avatar, id);
+    }
+    if (patch.banner !== undefined) {
+      this.db.prepare('UPDATE users SET banner = ? WHERE id = ?').run(patch.banner, id);
+    }
   }
 
   publicUser(row: Row): User {
+    const id = String(row.id);
     return {
-      id: String(row.id),
+      id,
       username: String(row.username),
       displayName: String(row.display_name),
       accent: String(row.accent),
       isGuest: Number(row.is_guest) === 1,
       createdAt: Number(row.created_at),
+      avatar: String(row.avatar || '') || undefined,
+      banner: String(row.banner || '') || undefined,
+      ...(id === DEVELOPER_ID ? { role: 'developer' as const } : {}),
     };
+  }
+
+  /** All local accounts, oldest first — for the profile's account list. */
+  listUsers(): User[] {
+    return (this.db.prepare('SELECT * FROM users ORDER BY created_at ASC').all() as Row[]).map((row) =>
+      this.publicUser(row),
+    );
   }
 
   /* ── sessions ──────────────────────────────────────────── */

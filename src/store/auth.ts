@@ -16,7 +16,7 @@ interface AuthState {
   guest: () => Promise<boolean>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
-  updateProfile: (patch: { displayName?: string; accent?: string }) => Promise<void>;
+  updateProfile: (patch: { displayName?: string; accent?: string; avatar?: string; banner?: string }) => Promise<void>;
   clearError: () => void;
 }
 

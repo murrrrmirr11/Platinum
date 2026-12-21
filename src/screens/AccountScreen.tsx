@@ -2,11 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import {
   CalendarDays,
+  Camera,
   Check,
   Clock3,
+  Crown,
   Download,
   FolderOpen,
   Heart,
+  ImagePlus,
   ListMusic,
   LogOut,
   Play,
@@ -14,7 +17,10 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Users,
 } from 'lucide-react';
+import type { User } from '@shared/types';
+import { api } from '../lib/api';
 import { useAuthStore } from '../store/auth';
 import { useRuntimeStore } from '../store/runtime';
 import { useUiStore } from '../store/ui';
@@ -75,6 +81,22 @@ export function AccountScreen() {
   const [savingName, setSavingName] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [accentBusy, setAccentBusy] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<User[]>([]);
+  const [devHover, setDevHover] = useState(false);
+  const [artBusy, setArtBusy] = useState<'avatar' | 'banner' | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void api
+      .users()
+      .then((response) => {
+        if (alive) setAccounts(response.users);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [user?.id, libraryVersion]);
 
   useEffect(() => {
     setName(user?.displayName || '');
@@ -132,6 +154,33 @@ export function AccountScreen() {
     if (failure) useUiStore.getState().toast(failure, 'error');
   };
 
+  const changeArt = async (kind: 'avatar' | 'banner') => {
+    const pick = window.platinum?.pickImage;
+    if (!pick) {
+      useUiStore.getState().toast('Выбор изображения доступен только в десктопной версии', 'error');
+      return;
+    }
+    setArtBusy(kind);
+    useAuthStore.setState({ error: null });
+    try {
+      const data = await pick();
+      if (data) await updateProfile({ [kind]: data });
+      const failure = useAuthStore.getState().error;
+      useUiStore.getState().toast(failure || (data ? 'Изображение обновлено' : 'Выбор отменён'), failure ? 'error' : 'success');
+    } catch (err) {
+      useUiStore.getState().toast(err instanceof Error ? err.message : 'Не удалось загрузить изображение', 'error');
+    } finally {
+      setArtBusy(null);
+    }
+  };
+
+  const clearArt = async (kind: 'avatar' | 'banner') => {
+    setArtBusy(kind);
+    await updateProfile({ [kind]: '' });
+    setArtBusy(null);
+    useUiStore.getState().toast('Изображение удалено');
+  };
+
   const engineLabel =
     ytdlp?.state === 'ready'
       ? 'Готов'
@@ -162,7 +211,11 @@ export function AccountScreen() {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 24,
-          backgroundImage: `radial-gradient(100% 160% at 0% 0%, ${user.accent}26 0%, color-mix(in srgb, var(--text) 3%, transparent) 42%, color-mix(in srgb, var(--text) 1.5%, transparent) 100%)`,
+          backgroundImage: user.banner
+            ? `linear-gradient(180deg, rgba(7,7,8,0.25), rgba(7,7,8,0.72)), url("${user.banner}")`
+            : `radial-gradient(100% 160% at 0% 0%, ${user.accent}26 0%, color-mix(in srgb, var(--text) 3%, transparent) 42%, color-mix(in srgb, var(--text) 1.5%, transparent) 100%)`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
         }}
       >
         <View style={{ position: 'relative' }}>
@@ -180,7 +233,27 @@ export function AccountScreen() {
               filter: 'blur(24px)',
             }}
           />
-          <Avatar name={user.displayName} accent={user.accent} size={92} />
+          <Avatar name={user.displayName} accent={user.accent} size={92} uri={user.avatar} />
+          <Pressable
+            onPress={() => void changeArt('avatar')}
+            accessibilityLabel="Изменить аватар"
+            className="icon-btn no-drag"
+            style={{
+              position: 'absolute',
+              right: -4,
+              bottom: -4,
+              width: 30,
+              height: 30,
+              borderRadius: 30,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: 'var(--glass-strong)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Camera size={13} color={colors.textDim} />
+          </Pressable>
         </View>
 
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -188,6 +261,36 @@ export function AccountScreen() {
             <Text numberOfLines={1} className="display" style={{ color: colors.text, fontSize: 38, letterSpacing: -1, flexShrink: 1 }}>
               {user.displayName}
             </Text>
+            {user.role === 'developer' ? (
+              <View
+                onMouseEnter={() => setDevHover(true)}
+                onMouseLeave={() => setDevHover(false)}
+                style={{ position: 'relative', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Crown size={17} color={colors.gold} strokeWidth={2} />
+                {devHover ? (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: -34,
+                      left: -52,
+                      zIndex: 50,
+                      paddingHorizontal: 11,
+                      paddingVertical: 6,
+                      borderRadius: 8,
+                      backgroundColor: 'var(--glass-strong)',
+                      borderWidth: 1,
+                      borderColor: 'var(--glass-border)',
+                      boxShadow: 'var(--shadow-soft)',
+                    }}
+                  >
+                    <Text style={{ color: colors.gold, fontSize: 10.5, fontWeight: '650', whiteSpace: 'nowrap' }}>
+                      главный разработчик
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
             {user.isGuest ? (
               <View style={{ paddingHorizontal: 8, height: 21, borderRadius: 6, backgroundColor: colors.surfaceStrong, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: colors.textDim, fontSize: 8.5, fontWeight: '650', letterSpacing: 0.8 }}>ГОСТЬ</Text>
@@ -208,6 +311,19 @@ export function AccountScreen() {
         </View>
 
         <View style={{ alignItems: 'flex-end', gap: 8 }}>
+          <Button
+            label={user.banner ? 'Сменить баннер' : 'Добавить баннер'}
+            icon={ImagePlus}
+            variant="soft"
+            small
+            loading={artBusy === 'banner'}
+            onPress={() => void changeArt('banner')}
+          />
+          {user.banner ? (
+            <Pressable onPress={() => void clearArt('banner')} className="link-hover">
+              <Text style={{ color: colors.textFaint, fontSize: 10 }}>Убрать баннер</Text>
+            </Pressable>
+          ) : null}
           <Button
             label="Настройки"
             icon={Settings}
@@ -415,6 +531,51 @@ export function AccountScreen() {
                 <IconButton icon={Settings} size={15} buttonSize={36} label="Настройки" onPress={() => useUiStore.getState().setSettingsOpen(true)} />
               </View>
             )}
+          </View>
+        </SectionCard>
+        <SectionCard title={`Аккаунты на этом компьютере · ${accounts.length}`} style={{ marginTop: 16 }}>
+          <View style={{ gap: 8 }}>
+            {accounts.length === 0 ? (
+              <Text style={{ color: colors.textFaint, fontSize: 11 }}>Список зарегистрированных аккаунтов пуст</Text>
+            ) : (
+              accounts.map((account) => (
+                <View
+                  key={account.id}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 11,
+                    paddingVertical: 7,
+                    paddingHorizontal: 9,
+                    borderRadius: 12,
+                    backgroundColor: account.id === user.id ? 'var(--row-active)' : 'transparent',
+                  }}
+                >
+                  <Avatar name={account.displayName} accent={account.accent} size={32} uri={account.avatar} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text numberOfLines={1} style={{ color: colors.text, fontSize: 12, fontWeight: '600' }}>
+                        {account.displayName}
+                      </Text>
+                      {account.role === 'developer' ? <Crown size={12} color={colors.gold} /> : null}
+                    </View>
+                    <Text numberOfLines={1} style={{ color: colors.textFaint, fontSize: 10, marginTop: 2 }}>
+                      {account.isGuest ? 'гостевой профиль' : `@${account.username}`} · с{' '}
+                      {new Date(account.createdAt || Date.now()).toLocaleDateString('ru-RU')}
+                    </Text>
+                  </View>
+                  {account.role === 'developer' ? (
+                    <Text style={{ color: colors.gold, fontSize: 9.5, fontWeight: '650' }}>DEV</Text>
+                  ) : null}
+                  {account.id === user.id ? (
+                    <Text style={{ color: colors.lilac, fontSize: 9.5 }}>это вы</Text>
+                  ) : null}
+                </View>
+              ))
+            )}
+            <Text style={{ color: colors.textFaint, fontSize: 10, lineHeight: 15, marginTop: 4 }}>
+              Аккаунты хранятся локально в базе Platinum и не отправляются в сеть. Пароли — только scrypt-хеши.
+            </Text>
           </View>
         </SectionCard>
       </View>

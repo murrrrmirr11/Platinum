@@ -239,13 +239,24 @@ export function Artwork({
   );
 }
 
-export function Avatar({ name, accent, size = 34 }: { name: string; accent: string; size?: number }) {
+export function Avatar({
+  name,
+  accent,
+  size = 34,
+  uri,
+}: {
+  name: string;
+  accent: string;
+  size?: number;
+  uri?: string;
+}) {
   return (
     <View
       style={{
         width: size,
         height: size,
         borderRadius: size,
+        overflow: 'hidden',
         backgroundImage: `linear-gradient(135deg, ${accent} 0%, color-mix(in srgb, var(--text) 8%, transparent) 100%)`,
         alignItems: 'center',
         justifyContent: 'center',
@@ -253,9 +264,13 @@ export function Avatar({ name, accent, size = 34 }: { name: string; accent: stri
         borderColor: colors.borderStrong,
       }}
     >
-      <Text style={{ fontSize: size * 0.36, fontWeight: '700', color: '#16151A', letterSpacing: -0.2 }}>
-        {initials(name)}
-      </Text>
+      {uri ? (
+        <Image source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+      ) : (
+        <Text style={{ fontSize: size * 0.36, fontWeight: '700', color: '#16151A', letterSpacing: -0.2 }}>
+          {initials(name)}
+        </Text>
+      )}
     </View>
   );
 }

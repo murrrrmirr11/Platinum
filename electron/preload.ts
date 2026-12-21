@@ -36,6 +36,7 @@ const api = {
   openExternal: (url: string) => ipcRenderer.invoke('app:open-external', url),
   openPath: (target: string) => ipcRenderer.invoke('app:open-path', target),
   showItem: (target: string) => ipcRenderer.invoke('app:show-item', target),
+  pickImage: () => ipcRenderer.invoke('app:pick-image') as Promise<string | null>,
 };
 
 contextBridge.exposeInMainWorld('platinum', api);
