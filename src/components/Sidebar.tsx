@@ -121,7 +121,7 @@ export function Sidebar() {
             className="rail-btn no-drag"
             style={{ paddingVertical: 5 }}
           >
-            <Avatar name={user?.displayName || 'Гость'} accent={user?.accent || '#C9B8FF'} size={28} />
+            <Avatar name={user?.displayName || 'Гость'} accent={user?.accent || '#C9B8FF'} size={28} uri={user?.avatar} />
             <Text className="rail-label" style={{ color: colors.textFaint }} numberOfLines={1}>
               Профиль
             </Text>
@@ -215,7 +215,7 @@ export function Sidebar() {
           className="nav-item"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 12 }}
         >
-          <Avatar name={user?.displayName || 'Гость'} accent={user?.accent || '#C9B8FF'} size={32} />
+          <Avatar name={user?.displayName || 'Гость'} accent={user?.accent || '#C9B8FF'} size={32} uri={user?.avatar} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={{ color: colors.text, fontSize: 12.5, fontWeight: '600' }}>
               {user?.displayName || 'Гость'}

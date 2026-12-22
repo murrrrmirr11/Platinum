@@ -26,7 +26,7 @@ import { useRuntimeStore } from '../store/runtime';
 import { useUiStore } from '../store/ui';
 import { colors, fonts } from '../theme';
 import { fmtMinutes, pluralRu } from '../lib/format';
-import { Avatar, Button, Field, IconButton, Skeleton } from '../components/ui';
+import { Avatar, Button, Field, IconButton, Skeleton, Slider } from '../components/ui';
 
 const ACCENTS = ['#C9B8FF', '#B9E6C9', '#F3C9B8', '#B8D8F3', '#E8D7A8', '#F0B8C8'];
 
@@ -55,6 +55,7 @@ function SectionCard({ title, children, style }: { title: string; children: Reac
           padding: 22,
           flex: 1,
           minWidth: 280,
+          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.28)',
         },
         style,
       ]}
@@ -84,6 +85,22 @@ export function AccountScreen() {
   const [accounts, setAccounts] = useState<User[]>([]);
   const [devHover, setDevHover] = useState(false);
   const [artBusy, setArtBusy] = useState<'avatar' | 'banner' | null>(null);
+  const [avatarSize, setAvatarSize] = useState<number>(() => {
+    try {
+      const v = Number(localStorage.getItem('platinum.avatarSize'));
+      return Number.isFinite(v) && v >= 60 && v <= 160 ? v : 92;
+    } catch {
+      return 92;
+    }
+  });
+  const saveAvatarSize = (size: number) => {
+    setAvatarSize(size);
+    try {
+      localStorage.setItem('platinum.avatarSize', String(size));
+    } catch {
+      /* noop */
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -204,18 +221,18 @@ export function AccountScreen() {
         style={{
           marginTop: 24,
           borderRadius: 26,
-          borderWidth: 1,
-          borderColor: colors.border,
           overflow: 'hidden',
           padding: 28,
+          boxShadow: '0 16px 48px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.04)',
           flexDirection: 'row',
           alignItems: 'center',
           gap: 24,
           backgroundImage: user.banner
-            ? `linear-gradient(180deg, rgba(7,7,8,0.25), rgba(7,7,8,0.72)), url("${user.banner}")`
-            : `radial-gradient(100% 160% at 0% 0%, ${user.accent}26 0%, color-mix(in srgb, var(--text) 3%, transparent) 42%, color-mix(in srgb, var(--text) 1.5%, transparent) 100%)`,
+            ? `linear-gradient(180deg, rgba(7,7,8,0.15), rgba(7,7,8,0.65)), url("${user.banner}")`
+            : `radial-gradient(100% 160% at 0% 0%, ${user.accent}30 0%, color-mix(in srgb, var(--text) 4%, transparent) 42%, color-mix(in srgb, var(--text) 2%, transparent) 100%)`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
+          borderWidth: 0,
         }}
       >
         <View style={{ position: 'relative' }}>
@@ -233,7 +250,7 @@ export function AccountScreen() {
               filter: 'blur(24px)',
             }}
           />
-          <Avatar name={user.displayName} accent={user.accent} size={92} uri={user.avatar} />
+          <Avatar name={user.displayName} accent={user.accent} size={avatarSize} uri={user.avatar} />
           <Pressable
             onPress={() => void changeArt('avatar')}
             accessibilityLabel="Изменить аватар"
@@ -245,9 +262,8 @@ export function AccountScreen() {
               width: 30,
               height: 30,
               borderRadius: 30,
-              borderWidth: 1,
-              borderColor: colors.border,
               backgroundColor: 'var(--glass-strong)',
+              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
               alignItems: 'center',
               justifyContent: 'center',
             }}
@@ -292,7 +308,7 @@ export function AccountScreen() {
               </View>
             ) : null}
             {user.isGuest ? (
-              <View style={{ paddingHorizontal: 8, height: 21, borderRadius: 6, backgroundColor: colors.surfaceStrong, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ paddingHorizontal: 8, height: 21, borderRadius: 6, backgroundColor: colors.surfaceStrong, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: colors.textDim, fontSize: 8.5, fontWeight: '650', letterSpacing: 0.8 }}>ГОСТЬ</Text>
               </View>
             ) : (
@@ -311,6 +327,13 @@ export function AccountScreen() {
         </View>
 
         <View style={{ alignItems: 'flex-end', gap: 8 }}>
+          <Button
+            label="Экспорт списка"
+            icon={FolderOpen}
+            variant="soft"
+            small
+            onPress={() => void window.platinum?.exportAccounts()}
+          />
           <Button
             label={user.banner ? 'Сменить баннер' : 'Добавить баннер'}
             icon={ImagePlus}
@@ -343,21 +366,17 @@ export function AccountScreen() {
         style={{
           marginTop: 16,
           borderRadius: 22,
-          borderWidth: 1,
-          borderColor: colors.border,
           backgroundColor: colors.surface,
+          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.04)',
           flexDirection: 'row',
           flexWrap: 'wrap',
+          borderWidth: 0,
         }}
       >
         <Stat icon={Heart} value={String(values.liked)} label="Любимое" hint="треков" />
-        <View style={{ width: 1, backgroundColor: colors.border }} />
         <Stat icon={ListMusic} value={String(values.playlists)} label="Плейлисты" hint={pluralRu(values.playlists, 'подборка', 'подборки', 'подборок')} />
-        <View style={{ width: 1, backgroundColor: colors.border }} />
         <Stat icon={Play} value={String(values.plays)} label="Прослушано" hint="раз" />
-        <View style={{ width: 1, backgroundColor: colors.border }} />
         <Stat icon={Clock3} value={fmtMinutes(values.minutes)} label="Время" hint="в музыке" />
-        <View style={{ width: 1, backgroundColor: colors.border }} />
         <Stat icon={Download} value={String(values.downloads)} label="Офлайн" hint="файлов" />
       </View>
 
@@ -402,7 +421,7 @@ export function AccountScreen() {
                 <Text style={{ color: colors.textFaint, fontSize: 10 }}>Видно только на этом устройстве</Text>
               )}
             </View>
-            <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 4 }} />
+            <View style={{ height: 0 }} />
             <View>
               <Text style={{ color: colors.textDim, fontSize: 11, fontWeight: '600', letterSpacing: 0.3, marginBottom: 11 }}>Акцентный цвет</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
@@ -432,6 +451,22 @@ export function AccountScreen() {
                 })}
               </View>
               <Text style={{ color: colors.textFaint, fontSize: 10, marginTop: 10 }}>Используется в подсветке профиля и плеере.</Text>
+            </View>
+            <View style={{ height: 0 }} />
+            <View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <Text style={{ color: colors.textDim, fontSize: 11, fontWeight: '600', letterSpacing: 0.3 }}>Размер аватарки</Text>
+                <Text style={{ color: colors.textFaint, fontSize: 10 }}>{avatarSize} px</Text>
+              </View>
+              <Slider
+                value={(avatarSize - 60) / 100}
+                onChange={(v) => saveAvatarSize(Math.round(60 + v * 100))}
+                onCommit={(v) => saveAvatarSize(Math.round(60 + v * 100))}
+                height={4}
+                thumb
+                color={user.accent}
+              />
+              <Text style={{ color: colors.textFaint, fontSize: 10, marginTop: 8 }}>Подгони размер аватарки под себя. Настройка сохранится.</Text>
             </View>
           </View>
         </SectionCard>
@@ -465,7 +500,7 @@ export function AccountScreen() {
               />
             </View>
 
-            <View style={{ height: 1, backgroundColor: colors.border }} />
+            <View style={{ height: 0 }} />
 
             <View style={{ gap: 9 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -500,7 +535,7 @@ export function AccountScreen() {
               </Pressable>
             </View>
 
-            <View style={{ height: 1, backgroundColor: colors.border }} />
+            <View style={{ height: 0 }} />
 
             {confirmLogout ? (
               <View className="fade-in" style={{ gap: 10 }}>
@@ -526,7 +561,7 @@ export function AccountScreen() {
                   variant="ghost"
                   small
                   onPress={() => setConfirmLogout(true)}
-                  style={{ borderWidth: 1, borderColor: colors.border }}
+                  style={{ boxShadow: '0 2px 8px rgba(0, 0, 0, 0.18)' }}
                 />
                 <IconButton icon={Settings} size={15} buttonSize={36} label="Настройки" onPress={() => useUiStore.getState().setSettingsOpen(true)} />
               </View>

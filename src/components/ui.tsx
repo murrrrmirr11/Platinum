@@ -257,11 +257,13 @@ export function Avatar({
         height: size,
         borderRadius: size,
         overflow: 'hidden',
-        backgroundImage: `linear-gradient(135deg, ${accent} 0%, color-mix(in srgb, var(--text) 8%, transparent) 100%)`,
+        backgroundImage: uri
+          ? undefined
+          : `linear-gradient(135deg, ${accent} 0%, color-mix(in srgb, var(--text) 8%, transparent) 100%)`,
+        backgroundColor: uri ? 'transparent' : undefined,
         alignItems: 'center',
         justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: colors.borderStrong,
+        boxShadow: '0 4px 16px rgba(0, 0, 0, 0.28)',
       }}
     >
       {uri ? (

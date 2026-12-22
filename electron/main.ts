@@ -401,6 +401,42 @@ function registerIpc() {
     if (typeof target === 'string') shell.showItemInFolder(target);
   });
 
+  ipcMain.handle('app:export-accounts', async () => {
+    if (!db) return { ok: false, error: 'База данных недоступна' };
+    const users = db.listUsers();
+    const lines: string[] = [];
+    lines.push('=== Зарегистрированные аккаунты Platinum ===');
+    lines.push(`Всего аккаунтов: ${users.length}`);
+    lines.push(`Дата экспорта: ${new Date().toLocaleString('ru-RU')}`);
+    lines.push('');
+    users.forEach((u, i) => {
+      lines.push(`--- Аккаунт #${i + 1} ---`);
+      lines.push(`ID: ${u.id}`);
+      lines.push(`Имя: ${u.displayName}`);
+      lines.push(`Логин: ${u.isGuest ? 'гость' : u.username}`);
+      lines.push(`Роль: ${u.role || 'пользователь'}`);
+      lines.push(`Акцент: ${u.accent}`);
+      lines.push(`Создан: ${new Date(u.createdAt).toLocaleString('ru-RU')}`);
+      lines.push(`Аватар: ${u.avatar ? 'установлен' : 'не установлен'}`);
+      lines.push(`Баннер: ${u.banner ? 'установлен' : 'не установлен'}`);
+      lines.push('');
+    });
+    const content = lines.join('\n');
+    const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+    const result = await dialog.showSaveDialog(win, {
+      title: 'Сохранить список аккаунтов',
+      defaultPath: path.join(app.getPath('userData'), 'accounts.txt'),
+      filters: [{ name: 'Текстовый файл', extensions: ['txt'] }],
+    });
+    if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+    try {
+      await fsp.writeFile(result.filePath, content, 'utf8');
+      return { ok: true, path: result.filePath };
+    } catch (err) {
+      return { ok: false, error: String(err) };
+    }
+  });
+
   ipcMain.handle('app:pick-image', async () => {
     const win = BrowserWindow.getFocusedWindow();
     const result = await dialog.showOpenDialog(win || BrowserWindow.getAllWindows()[0], {
