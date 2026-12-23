@@ -126,7 +126,7 @@ export function TopBar() {
         style={{ borderRadius: 999 }}
         accessibilityLabel="Аккаунт"
       >
-        <Avatar name={user?.displayName || 'Гость'} accent={user?.accent || '#C9B8FF'} size={32} />
+        <Avatar name={user?.displayName || 'Гость'} accent={user?.accent || '#C9B8FF'} size={32} uri={user?.avatar} />
       </Pressable>
     </View>
   );

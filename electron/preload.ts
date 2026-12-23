@@ -42,6 +42,7 @@ const api = {
     get: () => ipcRenderer.invoke('app:get-proxy') as Promise<{ url: string }>,
     set: (url: string) => ipcRenderer.invoke('app:set-proxy', url) as Promise<{ ok: boolean; url?: string; error?: string }>,
     test: (url?: string) => ipcRenderer.invoke('app:test-proxy', url) as Promise<{ ok: boolean; error?: string }>,
+    detectTor: () => ipcRenderer.invoke('app:detect-tor') as Promise<{ ok: boolean; url?: string; error?: string }>,
   },
 };
 

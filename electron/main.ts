@@ -5,7 +5,7 @@ import fsp from 'node:fs/promises';
 import { Db } from './db';
 import { YtDlp } from './ytdlp';
 import { createApiServer } from './server';
-import { getProxyUrl, initProxy, setProxyUrl, testProxy } from './proxy';
+import { detectTor, getProxyUrl, initProxy, setProxyUrl, testProxy } from './proxy';
 import { SPLASH_URL } from './splash';
 import { Client as DiscordClient } from '@xhayper/discord-rpc';
 
@@ -389,6 +389,11 @@ function registerIpc() {
   ipcMain.handle('app:test-proxy', async (_event, url?: unknown) =>
     typeof url === 'string' ? testProxy(url) : testProxy(),
   );
+  ipcMain.handle('app:detect-tor', async () => {
+    const result = await detectTor();
+    if (result.ok && result.url) setProxyUrl(result.url);
+    return result;
+  });
 
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),

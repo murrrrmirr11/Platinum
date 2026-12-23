@@ -1338,6 +1338,17 @@ function EngineTab() {
     );
   };
 
+  const findTor = async () => {
+    setProxyStatus({ kind: 'busy', text: 'Ищем запущенный Tor…' });
+    const result = await window.platinum?.proxy.detectTor();
+    if (result?.ok && result.url) {
+      setProxyUrl(result.url);
+      setProxyStatus({ kind: 'ok', text: `Tor найден: ${result.url} — прокси включён для Platinum` });
+    } else {
+      setProxyStatus({ kind: 'error', text: result?.error || 'Tor не найден' });
+    }
+  };
+
   return (
     <>
       <Section
@@ -1353,6 +1364,7 @@ function EngineTab() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <Button label="Сохранить" icon={Check} small onPress={() => void saveProxy(proxyUrl)} />
           <Button label="Проверить" icon={RefreshCw} small variant="soft" onPress={() => void testProxy()} />
+          <Button label="Найти Tor" icon={Shuffle} small variant="soft" onPress={() => void findTor()} />
           {proxyUrl ? (
             <Button label="Отключить" small variant="ghost" onPress={() => void saveProxy('')} />
           ) : null}
@@ -1375,7 +1387,8 @@ function EngineTab() {
           </Text>
         ) : (
           <Text style={{ color: colors.textFaint, fontSize: 10.5, lineHeight: 16, marginTop: 10 }}>
-            Поддерживаются HTTP, HTTPS, SOCKS5. При пустом поле приложение работает напрямую.
+            Поддерживаются HTTP, HTTPS, SOCKS5. Для Tor: «Найти Tor» сам подберёт порт (Tor Browser — 9150, служба
+            Tor — 9050). При пустом поле приложение работает напрямую.
           </Text>
         )}
       </Section>
@@ -1487,7 +1500,7 @@ function AccountTab() {
             backgroundColor: colors.surface,
           }}
         >
-          <Avatar name={user?.displayName || 'Гость'} accent={user?.accent || '#C9B8FF'} size={48} />
+          <Avatar name={user?.displayName || 'Гость'} accent={user?.accent || '#C9B8FF'} size={48} uri={user?.avatar} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ color: colors.text, fontSize: 15, fontWeight: '650' }}>{user?.displayName || 'Гость'}</Text>
             <Text style={{ color: colors.textFaint, fontSize: 11, marginTop: 3 }}>

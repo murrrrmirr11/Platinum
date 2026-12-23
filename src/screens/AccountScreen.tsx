@@ -591,10 +591,19 @@ export function AccountScreen() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 11,
-                    paddingVertical: 7,
+                    paddingVertical: account.banner ? 10 : 7,
                     paddingHorizontal: 9,
                     borderRadius: 12,
+                    overflow: 'hidden',
                     backgroundColor: account.id === user.id ? 'var(--row-active)' : 'transparent',
+                    ...(account.banner
+                      ? {
+                          backgroundImage: `linear-gradient(90deg, rgba(7,7,8,0.86) 0%, rgba(7,7,8,0.58) 55%, rgba(7,7,8,0.3) 100%), url("${account.banner}")`,
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                          boxShadow: '0 6px 18px rgba(0, 0, 0, 0.3)',
+                        }
+                      : {}),
                   }}
                 >
                   <Avatar name={account.displayName} accent={account.accent} size={32} uri={account.avatar} />

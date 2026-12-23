@@ -58,7 +58,7 @@ function connectHttpProxy(proxy: URL, host: string, port: number): Promise<net.S
     const socket = net.connect({
       host: proxy.hostname,
       port: Number(proxy.port) || 80,
-      timeout: 15_000,
+      timeout: 30_000,
     });
     const onError = (err: Error) => {
       clearTimeout(timer);
@@ -83,8 +83,8 @@ function connectHttpProxy(proxy: URL, host: string, port: number): Promise<net.S
     };
     const timer = setTimeout(() => {
       socket.destroy();
-      reject(new Error('Прокси не ответил за 15 секунд'));
-    }, 15_000);
+      reject(new Error('Прокси не ответил за 30 секунд'));
+    }, 30_000);
     socket.on('error', onError);
     socket.on('data', onData);
     socket.on('connect', () => {
@@ -103,7 +103,7 @@ function connectSocks5(proxy: URL, host: string, port: number): Promise<net.Sock
     const socket = net.connect({
       host: proxy.hostname,
       port: Number(proxy.port) || 1080,
-      timeout: 15_000,
+      timeout: 30_000,
     });
     let stage = 0;
     let buffer = Buffer.alloc(0);
@@ -144,8 +144,8 @@ function connectSocks5(proxy: URL, host: string, port: number): Promise<net.Sock
     };
     const timer = setTimeout(() => {
       socket.destroy();
-      reject(new Error('SOCKS5 прокси не ответил за 15 секунд'));
-    }, 15_000);
+      reject(new Error('SOCKS5 прокси не ответил за 30 секунд'));
+    }, 30_000);
     socket.on('error', fail);
     socket.on('data', onData);
     socket.on('connect', () => {
@@ -162,14 +162,19 @@ function connectSocks5(proxy: URL, host: string, port: number): Promise<net.Sock
   });
 }
 
-async function openSocket(host: string, port: number): Promise<net.Socket | tls.TLSSocket> {
+async function openSocket(host: string, port: number): Promise<tls.TLSSocket> {
   const proxyUrl = currentUrl;
+  // Every request that reaches this helper is HTTPS, so the socket always has
+  // to be TLS-wrapped: handing https.Agent a raw TCP socket would send the
+  // request as plaintext to port 443.
+  let plain: net.Socket;
   if (!proxyUrl || host === '127.0.0.1' || host === 'localhost' || host === '::1') {
-    return net.connect({ host, port, timeout: 15_000 });
+    plain = net.connect({ host, port, timeout: 15_000 });
+  } else {
+    const proxy = new URL(proxyUrl);
+    const socks = proxy.protocol === 'socks5:' || proxy.protocol === 'socks5h:';
+    plain = socks ? await connectSocks5(proxy, host, port) : await connectHttpProxy(proxy, host, port);
   }
-  const proxy = new URL(proxyUrl);
-  const socks = proxy.protocol === 'socks5:' || proxy.protocol === 'socks5h:';
-  const plain = socks ? await connectSocks5(proxy, host, port) : await connectHttpProxy(proxy, host, port);
   return tls.connect({ socket: plain, servername: host });
 }
 
@@ -188,15 +193,13 @@ export async function proxyHttpsRequest(
   const port = Number(options.port) || 443;
   const socket = await openSocket(options.hostname, port);
   return new Promise<http.IncomingMessage>((resolve, reject) => {
-    const req = https.request(
-      {
-        ...options,
-        port,
-        agent: false,
-        createConnection: () => socket,
-      },
-      resolve,
-    );
+    // Node ignores `createConnection` in the request options when an agent is
+    // involved and would silently connect directly, leaking traffic around
+    // the proxy. Overriding the agent's own createConnection keeps every
+    // byte on the proxied socket.
+    const agent = new https.Agent({ keepAlive: false });
+    (agent as unknown as { createConnection: () => typeof socket }).createConnection = () => socket;
+    const req = https.request({ ...options, port, agent }, resolve);
     req.on('error', (err) => {
       socket.destroy();
       reject(err);
@@ -248,6 +251,35 @@ export async function proxyFetch(
     text: async () => data.toString('utf8'),
     bytes: async () => data,
     json: async () => JSON.parse(data.toString('utf8')),
+  };
+}
+
+export const TOR_PORTS = [9050, 9150];
+
+/** A SOCKS5 CONNECT that succeeds proves Tor is running and can build a circuit. */
+async function probeTorPort(port: number): Promise<boolean> {
+  try {
+    const socket = await connectSocks5(new URL(`socks5h://127.0.0.1:${port}`), 'check.torproject.org', 443);
+    socket.destroy();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Finds a running Tor instance: the tor service listens on 9050, Tor Browser
+ * on 9150. Returns the first port that accepts a SOCKS5 connection.
+ */
+export async function detectTor(): Promise<{ ok: boolean; url?: string; error?: string }> {
+  for (const port of TOR_PORTS) {
+    if (await probeTorPort(port)) {
+      return { ok: true, url: `socks5h://127.0.0.1:${port}` };
+    }
+  }
+  return {
+    ok: false,
+    error: 'Tor не найден. Запусти Tor Browser или службу Tor и попробуй снова.',
   };
 }
 
