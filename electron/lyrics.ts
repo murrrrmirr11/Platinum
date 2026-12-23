@@ -1,4 +1,5 @@
 import type { LyricLine, Lyrics } from '../shared/types';
+import { proxyFetch } from './proxy';
 
 const cache = new Map<string, { at: number; value: Lyrics }>();
 const TTL = 1000 * 60 * 60 * 12;
@@ -31,9 +32,8 @@ export function parsePlainLyrics(input: string): string {
 
 async function getJson(url: string): Promise<any | null> {
   try {
-    const res = await fetch(url, {
+    const res = await proxyFetch(url, {
       headers: { 'user-agent': UA, accept: 'application/json' },
-      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return null;
     return await res.json();

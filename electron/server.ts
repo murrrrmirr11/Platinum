@@ -1,5 +1,4 @@
 import http from 'node:http';
-import https from 'node:https';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -21,6 +20,7 @@ import { parseImportSource } from './import';
 import { YtDlp } from './ytdlp';
 import { hashPassword, hashToken, newToken, sessionTtl, validatePassword, validateUsername, verifyPassword } from './auth';
 import { lookupLyrics } from './lyrics';
+import { proxyFetch, proxyHttpsRequest } from './proxy';
 
 const UA =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36';
@@ -414,22 +414,17 @@ export function createApiServer(ctx: ServerContext) {
             'accept-language': 'en-US,en;q=0.9',
           };
           if (req.headers.range) headers.range = String(req.headers.range);
-          const upstream = https.request(
+          proxyHttpsRequest(
             {
-              protocol: target.protocol,
               hostname: target.hostname,
               port: target.port || 443,
               path: `${target.pathname}${target.search}`,
               method: req.method === 'HEAD' ? 'HEAD' : 'GET',
               headers,
             },
-            (up) => {
+          )
+            .then((up) => {
               const status = up.statusCode || 502;
-              if (status === 403 || status === 410 || status === 429) {
-                up.resume();
-                reject(new Error(`upstream ${status}`));
-                return;
-              }
               if (status >= 400) {
                 up.resume();
                 reject(new Error(`upstream ${status}`));
@@ -447,12 +442,9 @@ export function createApiServer(ctx: ServerContext) {
               up.on('error', () => res.destroy());
               up.on('end', resolve);
               res.on('close', () => up.destroy());
-            },
-          );
-          upstream.on('error', reject);
-          req.on('aborted', () => upstream.destroy());
-          res.on('close', () => upstream.destroy());
-          upstream.end();
+              req.on('aborted', () => up.destroy());
+            })
+            .catch(reject);
         });
         return;
       } catch (err) {
@@ -548,16 +540,16 @@ export function createApiServer(ctx: ServerContext) {
         'accept-language': 'en-US,en;q=0.9',
       };
       if (req.headers.range && !isPlaylist) headers.range = String(req.headers.range);
-      const request = https.request(
+      proxyHttpsRequest(
         {
-          protocol: parsed.protocol,
           hostname: parsed.hostname,
           port: parsed.port || 443,
           path: `${parsed.pathname}${parsed.search}`,
           method: req.method === 'HEAD' ? 'HEAD' : 'GET',
           headers,
         },
-        (up) => {
+      )
+        .then((up) => {
           const status = up.statusCode || 502;
           if (status >= 400) {
             up.resume();
@@ -577,6 +569,7 @@ export function createApiServer(ctx: ServerContext) {
             up.on('error', () => res.destroy());
             up.on('end', () => resolve(''));
             res.on('close', () => up.destroy());
+            req.on('aborted', () => up.destroy());
             return;
           }
           let text = '';
@@ -586,12 +579,10 @@ export function createApiServer(ctx: ServerContext) {
           });
           up.on('error', reject);
           up.on('end', () => resolve(text));
-        },
-      );
-      request.on('error', reject);
-      req.on('aborted', () => request.destroy());
-      res.on('close', () => request.destroy());
-      request.end();
+          req.on('aborted', () => up.destroy());
+        })
+        .catch(reject);
+      res.on('close', () => reject(new Error('client closed')));
     });
 
     if (!isPlaylist) return;
@@ -956,9 +947,9 @@ export function createApiServer(ctx: ServerContext) {
       const q = (url.searchParams.get('q') || '').trim();
       if (!q) return json(res, 200, { suggestions: [] });
       try {
-        const resSuggest = await fetch(
+        const resSuggest = await proxyFetch(
           `https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=${encodeURIComponent(q)}`,
-          { signal: AbortSignal.timeout(5000) },
+          { headers: { 'user-agent': UA } },
         );
         const data = await resSuggest.json();
         return json(res, 200, { suggestions: Array.isArray(data?.[1]) ? data[1].slice(0, 8) : [] });

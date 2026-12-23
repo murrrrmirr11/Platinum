@@ -49,7 +49,7 @@ import {
 import { useRuntimeStore } from '../store/runtime';
 import { useUiStore } from '../store/ui';
 import { colors } from '../theme';
-import { Avatar, Button, IconButton, Modal } from './ui';
+import { Avatar, Button, Field, IconButton, Modal } from './ui';
 import { LogoLockup, LogoMark } from './Logo';
 
 type Tab = 'appearance' | 'player' | 'layout' | 'effects' | 'motion' | 'engine' | 'discord' | 'data' | 'account' | 'about';
@@ -1288,6 +1288,11 @@ function MotionTab() {
 function EngineTab() {
   const ytdlp = useRuntimeStore((state) => state.ytdlp);
   const info = useRuntimeStore((state) => state.info);
+  const [proxyUrl, setProxyUrl] = useState('');
+  const [proxyStatus, setProxyStatus] = useState<{ kind: 'idle' | 'busy' | 'ok' | 'error'; text: string }>({
+    kind: 'idle',
+    text: '',
+  });
   const stateLabel =
     ytdlp?.state === 'ready'
       ? 'Готов'
@@ -1297,9 +1302,85 @@ function EngineTab() {
           ? 'Ошибка'
           : 'Подготовка…';
 
+  useEffect(() => {
+    let alive = true;
+    void window.platinum?.proxy
+      .get()
+      .then((res) => {
+        if (alive) setProxyUrl(res?.url || '');
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const saveProxy = async (value: string) => {
+    const result = await window.platinum?.proxy.set(value);
+    if (!result?.ok) {
+      setProxyStatus({ kind: 'error', text: result?.error || 'Не удалось сохранить прокси' });
+      return;
+    }
+    setProxyUrl(result.url || '');
+    setProxyStatus({
+      kind: 'ok',
+      text: result.url ? 'Прокси включён только для Platinum' : 'Прокси отключён',
+    });
+  };
+
+  const testProxy = async () => {
+    setProxyStatus({ kind: 'busy', text: 'Проверяем соединение…' });
+    const result = await window.platinum?.proxy.test(proxyUrl);
+    setProxyStatus(
+      result?.ok
+        ? { kind: 'ok', text: 'Соединение через прокси работает' }
+        : { kind: 'error', text: result?.error || 'Не удалось подключиться через прокси' },
+    );
+  };
+
   return (
     <>
-      <Section title="Музыкальный движок" hint="Platinum использует локальный движок. VPN не требуется.">
+      <Section
+        title="Прокси для Platinum"
+        hint="Если YouTube или SoundCloud недоступны напрямую, укажи прокси только для этого приложения — системный VPN включать не нужно."
+      >
+        <Field
+          value={proxyUrl}
+          onChangeText={setProxyUrl}
+          placeholder="http://127.0.0.1:10809 или socks5://127.0.0.1:1080"
+          onSubmitEditing={() => void saveProxy(proxyUrl)}
+        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+          <Button label="Сохранить" icon={Check} small onPress={() => void saveProxy(proxyUrl)} />
+          <Button label="Проверить" icon={RefreshCw} small variant="soft" onPress={() => void testProxy()} />
+          {proxyUrl ? (
+            <Button label="Отключить" small variant="ghost" onPress={() => void saveProxy('')} />
+          ) : null}
+        </View>
+        {proxyStatus.text ? (
+          <Text
+            style={{
+              color:
+                proxyStatus.kind === 'error'
+                  ? colors.danger
+                  : proxyStatus.kind === 'ok'
+                    ? colors.mint
+                    : colors.textDim,
+              fontSize: 10.5,
+              lineHeight: 16,
+              marginTop: 10,
+            }}
+          >
+            {proxyStatus.text}
+          </Text>
+        ) : (
+          <Text style={{ color: colors.textFaint, fontSize: 10.5, lineHeight: 16, marginTop: 10 }}>
+            Поддерживаются HTTP, HTTPS, SOCKS5. При пустом поле приложение работает напрямую.
+          </Text>
+        )}
+      </Section>
+
+      <Section title="Музыкальный движок" hint="Platinum использует локальный движок.">
         <View
           style={{
             borderRadius: 16,

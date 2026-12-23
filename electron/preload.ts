@@ -38,6 +38,11 @@ const api = {
   showItem: (target: string) => ipcRenderer.invoke('app:show-item', target),
   pickImage: () => ipcRenderer.invoke('app:pick-image') as Promise<string | null>,
   exportAccounts: () => ipcRenderer.invoke('app:export-accounts') as Promise<{ ok: boolean; path?: string; canceled?: boolean; error?: string }>,
+  proxy: {
+    get: () => ipcRenderer.invoke('app:get-proxy') as Promise<{ url: string }>,
+    set: (url: string) => ipcRenderer.invoke('app:set-proxy', url) as Promise<{ ok: boolean; url?: string; error?: string }>,
+    test: (url?: string) => ipcRenderer.invoke('app:test-proxy', url) as Promise<{ ok: boolean; error?: string }>,
+  },
 };
 
 contextBridge.exposeInMainWorld('platinum', api);

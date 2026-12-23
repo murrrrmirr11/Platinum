@@ -5,6 +5,7 @@ import fsp from 'node:fs/promises';
 import { Db } from './db';
 import { YtDlp } from './ytdlp';
 import { createApiServer } from './server';
+import { getProxyUrl, initProxy, setProxyUrl, testProxy } from './proxy';
 import { SPLASH_URL } from './splash';
 import { Client as DiscordClient } from '@xhayper/discord-rpc';
 
@@ -379,6 +380,16 @@ function registerIpc() {
     }
   });
 
+  ipcMain.handle('app:get-proxy', () => ({ url: getProxyUrl() }));
+  ipcMain.handle('app:set-proxy', (_event, url: unknown) => {
+    const saved = setProxyUrl(url);
+    if (url && !saved) return { ok: false, error: 'Некорректный адрес. Пример: http://127.0.0.1:10809 или socks5://127.0.0.1:1080' };
+    return { ok: true, url: saved };
+  });
+  ipcMain.handle('app:test-proxy', async (_event, url?: unknown) =>
+    typeof url === 'string' ? testProxy(url) : testProxy(),
+  );
+
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
     platform: process.platform,
@@ -492,6 +503,7 @@ app.whenReady().then(async () => {
   fs.mkdirSync(downloadsDir, { recursive: true });
 
   db = new Db(path.join(userData, 'platinum.db'));
+  initProxy(userData);
   const resourcesDir = app.isPackaged ? process.resourcesPath : app.getAppPath();
   const ytdlp = new YtDlp(userData, resourcesDir);
 

@@ -5,6 +5,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import type { ArtistProfile, ImportEntry, Track, YtDlpStatus } from '../shared/types';
+import { getProxyUrl, proxyFetch } from './proxy';
 
 const MAX_BUFFER = 32 * 1024 * 1024;
 const execFileAsync = promisify(execFile);
@@ -448,28 +449,13 @@ export class YtDlp {
 
     try {
       await fsp.mkdir(dir, { recursive: true });
-      const res = await fetch(asset, {
-        redirect: 'follow',
+      const res = await proxyFetch(asset, {
         headers: { 'user-agent': 'Platinum/0.1 (+https://platinum.app)' },
       });
-      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} при загрузке yt-dlp`);
-      const total = Number(res.headers.get('content-length') || 0);
-      const handle = await fsp.open(tmp, 'w');
-      let received = 0;
-      const body = res.body as unknown as ReadableStream<Uint8Array>;
-      const reader = body.getReader();
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (!value) continue;
-          await handle.write(value);
-          received += value.byteLength;
-          this.progress = total ? Math.min(99, Math.round((received / total) * 100)) : 0;
-        }
-      } finally {
-        await handle.close();
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке yt-dlp`);
+      const data = await res.bytes();
+      await fsp.writeFile(tmp, data);
+      this.progress = 99;
       try {
         await fsp.rename(tmp, target);
       } catch (renameErr) {
@@ -508,6 +494,11 @@ export class YtDlp {
     return this.bin;
   }
 
+  private proxyArgs(): string[] {
+    const proxy = getProxyUrl();
+    return proxy ? ['--proxy', proxy] : [];
+  }
+
   private async runProviderSearch(
     prefix: 'ytsearch' | 'scsearch',
     searchQuery: string,
@@ -516,6 +507,7 @@ export class YtDlp {
   ): Promise<any[]> {
     const bin = await this.readyBin();
     const args = [
+      ...this.proxyArgs(),
       '--ignore-config',
       '--no-warnings',
       '--flat-playlist',
@@ -845,6 +837,7 @@ export class YtDlp {
     const bin = await this.readyBin();
     if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) throw new Error('Некорректный идентификатор трека');
     const args = [
+      ...this.proxyArgs(),
       '--ignore-config',
       '--no-warnings',
       '--no-playlist',
@@ -886,6 +879,7 @@ export class YtDlp {
     if (!normalized) throw new Error('Некорректная ссылка SoundCloud');
     const bin = await this.readyBin();
     const args = [
+      ...this.proxyArgs(),
       '--ignore-config',
       '--no-warnings',
       '--no-playlist',
@@ -918,6 +912,7 @@ export class YtDlp {
     const bin = await this.readyBin();
     if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) throw new Error('Некорректный идентификатор трека');
     const args = [
+      ...this.proxyArgs(),
       '--ignore-config',
       '--no-warnings',
       '--no-playlist',
@@ -981,6 +976,7 @@ export class YtDlp {
     const child: ChildProcess = spawn(
       bin,
       [
+        ...this.proxyArgs(),
         '--ignore-config',
         '--no-warnings',
         '--no-playlist',
