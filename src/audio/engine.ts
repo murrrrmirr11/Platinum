@@ -77,8 +77,11 @@ export class AudioEngine {
         const id = this.currentId;
         window.setTimeout(() => {
           if (this.currentId !== id || !this.currentTrack) return;
-          if (this.hls) {
-            this.hls.startLoad();
+          if (this.hls || this.currentTrack.source === 'soundcloud') {
+            // SoundCloud is always HLS. Never downgrade it to the YouTube
+            // audio proxy on retry — that path cannot serve an .m3u8 playlist.
+            if (this.hls) this.hls.startLoad();
+            else this.load(this.currentTrack, true);
           } else {
             this.audio.src = `${api.streamUrl(this.currentTrack)}&retry=${Date.now()}`;
             this.audio.load();

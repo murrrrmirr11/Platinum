@@ -465,10 +465,15 @@ export function createApiServer(ctx: ServerContext) {
       await serveLocal(req, res, file);
       return;
     }
-    const params = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`).searchParams;
-    const source = params.get('source') === 'soundcloud' ? 'soundcloud' : 'youtube';
-    const sourceUrl = params.get('url') || '';
+    const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
+    const source = url.searchParams.get('source') === 'soundcloud' ? 'soundcloud' : 'youtube';
+    const sourceUrl = url.searchParams.get('url') || '';
     try {
+      if (source === 'soundcloud') {
+        // SoundCloud delivers an HLS playlist, not a single audio file.
+        await serveHls(req, res, url, videoId);
+        return;
+      }
       await proxyStream(videoId, req, res, 'audio', source, sourceUrl);
     } catch (err) {
       if (!res.headersSent) {
