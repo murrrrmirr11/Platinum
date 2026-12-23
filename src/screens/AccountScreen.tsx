@@ -30,6 +30,13 @@ import { Avatar, Button, Field, IconButton, Skeleton, Slider } from '../componen
 
 const ACCENTS = ['#C9B8FF', '#B9E6C9', '#F3C9B8', '#B8D8F3', '#E8D7A8', '#F0B8C8'];
 
+// Dark, borderless glass buttons so the banner has no bright seams or white gaps.
+const bannerButtonStyle = {
+  backgroundColor: 'rgba(10, 10, 13, 0.68)',
+  borderWidth: 0,
+  boxShadow: '0 8px 22px rgba(0, 0, 0, 0.36), 0 2px 6px rgba(0, 0, 0, 0.24)',
+};
+
 function Stat({ icon: Icon, value, label, hint }: { icon: typeof Heart; value: string; label: string; hint?: string }) {
   return (
     <View style={{ flex: 1, minWidth: 120, paddingHorizontal: 18, paddingVertical: 16 }}>
@@ -55,7 +62,7 @@ function SectionCard({ title, children, style }: { title: string; children: Reac
           padding: 22,
           flex: 1,
           minWidth: 280,
-          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.28)',
+          boxShadow: '0 16px 40px rgba(0, 0, 0, 0.38), 0 4px 12px rgba(0, 0, 0, 0.24)',
         },
         style,
       ]}
@@ -223,13 +230,13 @@ export function AccountScreen() {
           borderRadius: 26,
           overflow: 'hidden',
           padding: 28,
-          boxShadow: '0 16px 48px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.04)',
+          boxShadow: '0 26px 68px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.35)',
           flexDirection: 'row',
           alignItems: 'center',
           gap: 24,
           backgroundImage: user.banner
-            ? `linear-gradient(180deg, rgba(7,7,8,0.15), rgba(7,7,8,0.65)), url("${user.banner}")`
-            : `radial-gradient(100% 160% at 0% 0%, ${user.accent}30 0%, color-mix(in srgb, var(--text) 4%, transparent) 42%, color-mix(in srgb, var(--text) 2%, transparent) 100%)`,
+            ? `linear-gradient(90deg, rgba(7,7,8,0.62) 0%, rgba(7,7,8,0.32) 36%, rgba(7,7,8,0.16) 68%, rgba(7,7,8,0.54) 100%), linear-gradient(180deg, rgba(7,7,8,0.08) 0%, rgba(7,7,8,0.18) 52%, rgba(7,7,8,0.62) 100%), url("${user.banner}")`
+            : `radial-gradient(100% 160% at 0% 0%, ${user.accent}24 0%, color-mix(in srgb, var(--text) 4%, transparent) 42%, color-mix(in srgb, var(--text) 2%, transparent) 100%)`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           borderWidth: 0,
@@ -240,14 +247,14 @@ export function AccountScreen() {
             pointerEvents="none"
             style={{
               position: 'absolute',
-              width: 120,
-              height: 120,
-              top: -16,
-              left: -16,
-              borderRadius: 120,
-              backgroundColor: user.accent,
-              opacity: 0.18,
-              filter: 'blur(24px)',
+              width: 130,
+              height: 130,
+              top: -24,
+              left: -24,
+              borderRadius: 130,
+              backgroundColor: 'rgba(0, 0, 0, 0.55)',
+              opacity: 0.7,
+              filter: 'blur(22px)',
             }}
           />
           <Avatar name={user.displayName} accent={user.accent} size={avatarSize} uri={user.avatar} />
@@ -262,10 +269,11 @@ export function AccountScreen() {
               width: 30,
               height: 30,
               borderRadius: 30,
-              backgroundColor: 'var(--glass-strong)',
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
+              backgroundColor: 'rgba(10, 10, 13, 0.94)',
+              boxShadow: '0 0 0 2px rgba(7, 7, 8, 0.85), 0 6px 16px rgba(0, 0, 0, 0.5)',
               alignItems: 'center',
               justifyContent: 'center',
+              borderWidth: 0,
             }}
           >
             <Camera size={13} color={colors.textDim} />
@@ -333,6 +341,7 @@ export function AccountScreen() {
             variant="soft"
             small
             onPress={() => void window.platinum?.exportAccounts()}
+            style={bannerButtonStyle}
           />
           <Button
             label={user.banner ? 'Сменить баннер' : 'Добавить баннер'}
@@ -341,10 +350,11 @@ export function AccountScreen() {
             small
             loading={artBusy === 'banner'}
             onPress={() => void changeArt('banner')}
+            style={bannerButtonStyle}
           />
           {user.banner ? (
             <Pressable onPress={() => void clearArt('banner')} className="link-hover">
-              <Text style={{ color: colors.textFaint, fontSize: 10 }}>Убрать баннер</Text>
+              <Text style={{ color: colors.textDim, fontSize: 10 }}>Убрать баннер</Text>
             </Pressable>
           ) : null}
           <Button
@@ -353,6 +363,7 @@ export function AccountScreen() {
             variant="soft"
             small
             onPress={() => useUiStore.getState().setSettingsOpen(true)}
+            style={bannerButtonStyle}
           />
           {!user.isGuest ? (
             <Text style={{ color: colors.textFaint, fontSize: 9.5 }}>ID · {user.id.slice(0, 8)}</Text>
@@ -367,7 +378,7 @@ export function AccountScreen() {
           marginTop: 16,
           borderRadius: 22,
           backgroundColor: colors.surface,
-          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.04)',
+          boxShadow: '0 18px 44px rgba(0, 0, 0, 0.42), 0 4px 12px rgba(0, 0, 0, 0.26)',
           flexDirection: 'row',
           flexWrap: 'wrap',
           borderWidth: 0,

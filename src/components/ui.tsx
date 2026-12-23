@@ -263,7 +263,10 @@ export function Avatar({
         backgroundColor: uri ? 'transparent' : undefined,
         alignItems: 'center',
         justifyContent: 'center',
-        boxShadow: '0 4px 16px rgba(0, 0, 0, 0.28)',
+        boxShadow:
+          size >= 60
+            ? '0 0 0 2px rgba(7, 7, 8, 0.72), 0 10px 28px rgba(0, 0, 0, 0.52), 0 2px 6px rgba(0, 0, 0, 0.36)'
+            : '0 2px 8px rgba(0, 0, 0, 0.34)',
       }}
     >
       {uri ? (
