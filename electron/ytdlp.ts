@@ -195,10 +195,10 @@ function rankEntry(
   const topicChannel = /-\s*topic$/i.test(rawChannel) || /^topic$/i.test(rawChannel);
   const vevoChannel = /vevo$/i.test(rawChannel);
   const trustedChannel = channelVerified || topicChannel || vevoChannel;
-  // Music discovery should only expose artist-owned, Topic, VEVO or verified
-  // channels. Verification alone is not enough (film studios are verified too),
-  // so every candidate also has to survive the title/duration checks below.
-  if (source !== 'soundcloud' && !trustedChannel) return null;
+  // Official Topic/VEVO/verified channels rank first, but independent artists
+  // and small uploads are real music too: keep them at a lower score instead
+  // of hiding most of the catalogue. Every candidate still has to survive the
+  // title/duration checks below.
   const hasMusicTitle = MUSIC_SIGNAL.test(rawTitle);
   const artistStyleTitle = /\s+[-–—]\s+/.test(rawTitle);
   const queryKey = canonical(query);
@@ -218,6 +218,7 @@ function rankEntry(
   if (topicChannel) score += 52;
   else if (vevoChannel) score += 42;
   else if (channelVerified) score += 18;
+  else if (source !== 'soundcloud') score -= 28;
   if (/official\s*audio/i.test(rawTitle)) score += 30;
   else if (/lyrics?/i.test(rawTitle)) score += 14;
   // Video uploads are still music, but audio-first results stream faster and
@@ -559,7 +560,7 @@ export class YtDlp {
     if (cached && Date.now() - cached.at < 1000 * 60 * 12) return cached.tracks;
 
     const best = new Map<string, RankedTrack>();
-    const candidates = Math.min(35, Math.max(wanted + 6, 20));
+    const candidates = Math.min(50, Math.max(wanted + 10, 30));
     const variants = queryVariants(q).slice(0, 2);
     const startedAt = Date.now();
 
@@ -657,7 +658,7 @@ export class YtDlp {
     // instead of letting higher-ranked YouTube uploads push it out entirely.
     const scItems = ranked.filter((item) => item.track.source === 'soundcloud');
     const ytItems = ranked.filter((item) => item.track.source !== 'soundcloud');
-    const quota = Math.min(scItems.length, Math.ceil(wanted * 0.35));
+    const quota = Math.min(scItems.length, Math.ceil(wanted * 0.5));
     const picked = [...scItems.slice(0, quota), ...ytItems].slice(0, wanted);
     if (picked.length < wanted) {
       for (const item of scItems.slice(quota)) {
@@ -806,7 +807,7 @@ export class YtDlp {
     if (cached && cached.expiresAt > Date.now() + 60_000) return cached.url;
     const url =
       source === 'soundcloud'
-        ? await this.extractSoundCloudAudioUrl(sourceUrl)
+        ? await this.extractSoundCloudAudioUrl(sourceUrl || videoId)
         : await this.extractAudioUrl(videoId);
     this.streams.set(key, this.streamEntry(url));
     return url;
@@ -873,9 +874,16 @@ export class YtDlp {
   }
 
   private async extractSoundCloudAudioUrl(permalink: string): Promise<string> {
-    if (!/^https:\/\/(?:www\.)?soundcloud\.com\/[A-Za-z0-9._%/:~-]+$/i.test(permalink)) {
-      throw new Error('Некорректная ссылка SoundCloud');
-    }
+    // Tracks saved before source/url were persisted only have their numeric
+    // SoundCloud ID; yt-dlp resolves them directly via the public track API.
+    const normalized = (() => {
+      const value = String(permalink || '').trim();
+      if (/^\d{7,12}$/.test(value)) return `https://api.soundcloud.com/tracks/${value}`;
+      if (/^https:\/\/api\.soundcloud\.com\/tracks\/\d{7,12}$/i.test(value)) return value;
+      if (/^https:\/\/(?:www\.)?soundcloud\.com\/[A-Za-z0-9._%/:~-]+$/i.test(value)) return value;
+      return '';
+    })();
+    if (!normalized) throw new Error('Некорректная ссылка SoundCloud');
     const bin = await this.readyBin();
     const args = [
       '--ignore-config',
@@ -886,7 +894,7 @@ export class YtDlp {
       '-f',
       'bestaudio/best',
       '-g',
-      permalink,
+      normalized,
     ];
     let stdout: string;
     try {
@@ -956,9 +964,13 @@ export class YtDlp {
     const bin = await this.readyBin();
     await fsp.mkdir(dir, { recursive: true });
     const prefix = path.join(dir, `${track.id}.`);
-    const isSoundCloud =
-      track.source === 'soundcloud' && /^https:\/\/(?:www\.)?soundcloud\.com\//i.test(track.url || '');
-    const mediaUrl = isSoundCloud ? track.url! : `https://www.youtube.com/watch?v=${track.id}`;
+    const isSoundCloud = track.source === 'soundcloud' || (!track.source && /^\d{7,12}$/.test(track.id));
+    const mediaUrl = isSoundCloud
+      ? /^https:\/\/(?:www\.)?soundcloud\.com\//i.test(track.url || '') ||
+        /^https:\/\/api\.soundcloud\.com\/tracks\/\d+$/i.test(track.url || '')
+        ? track.url!
+        : `https://api.soundcloud.com/tracks/${track.id}`
+      : `https://www.youtube.com/watch?v=${track.id}`;
     const existingFile = await this.findFileWithPrefix(prefix);
     if (existingFile) {
       const stat = await fsp.stat(existingFile);

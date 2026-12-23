@@ -22,6 +22,7 @@ export class AudioEngine {
   private currentTrack: Track | null = null;
   private hls: Hls | null = null;
   private retried = false;
+  private failureReported = false;
   private lastPositionUpdate = 0;
 
   constructor(callbacks: EngineCallbacks) {
@@ -69,7 +70,7 @@ export class AudioEngine {
     audio.addEventListener('canplay', () => this.callbacks.onBuffering(false));
     audio.addEventListener('stalled', () => this.callbacks.onBuffering(true));
     audio.addEventListener('ended', () => this.callbacks.onEnded());
-    audio.addEventListener('error', () => {
+    audio.addEventListener('error', async () => {
       if (!this.currentId) return;
       if (!this.retried) {
         this.retried = true;
@@ -86,9 +87,17 @@ export class AudioEngine {
         }, 600);
         return;
       }
+      if (this.failureReported) return;
+      this.failureReported = true;
       this.callbacks.onBuffering(false);
       this.callbacks.onPlayState(false);
-      this.callbacks.onError('Не удалось воспроизвести трек. Попробуйте другой.');
+      const stream = this.currentTrack
+        ? this.hls || this.currentTrack.source === 'soundcloud'
+            ? api.hlsUrl(this.currentTrack)
+            : api.streamUrl(this.currentTrack)
+        : '';
+      const reason = stream ? await api.streamError(stream) : null;
+      this.callbacks.onError(reason || 'Не удалось воспроизвести трек. Попробуйте другой.');
     });
   }
 
@@ -116,9 +125,21 @@ export class AudioEngine {
     this.currentId = track.id;
     this.currentTrack = track;
     this.retried = false;
-    if (track.source === 'soundcloud' && track.url) {
+    this.failureReported = false;
+    if (track.source === 'soundcloud') {
       if (Hls.isSupported()) {
         this.hls = new Hls({ enableWorker: true });
+        this.hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (!data.fatal || !this.currentTrack || this.failureReported) return;
+          this.failureReported = true;
+          void api.streamError(api.hlsUrl(this.currentTrack)).then((reason) => {
+            if (this.currentTrack?.id === track.id) {
+              this.callbacks.onBuffering(false);
+              this.callbacks.onPlayState(false);
+              this.callbacks.onError(reason || 'Не удалось воспроизвести трек. Попробуйте другой.');
+            }
+          });
+        });
         this.hls.loadSource(api.hlsUrl(track));
         this.hls.attachMedia(this.audio);
       } else if (this.audio.canPlayType('application/vnd.apple.mpegurl')) {

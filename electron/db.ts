@@ -21,12 +21,18 @@ function now() {
 }
 
 export function mapTrack(row: Row): Track {
+  const id = String(row.video_id ?? row.id);
+  // Older rows predated the source/url columns. SoundCloud IDs are numeric,
+  // so we can still address them through the SoundCloud API by ID.
+  const soundcloud = row.source === 'soundcloud' || (!row.source && /^\d{7,12}$/.test(id));
+  const url = String(row.url || (soundcloud ? `https://api.soundcloud.com/tracks/${id}` : ''));
   return {
-    id: String(row.video_id ?? row.id),
+    id,
     title: String(row.title ?? ''),
     artist: String(row.artist ?? ''),
     duration: Number(row.duration ?? 0),
     thumbnail: String(row.thumbnail ?? ''),
+    ...(soundcloud ? { source: 'soundcloud' as const, url } : {}),
   };
 }
 
@@ -138,6 +144,15 @@ export class Db {
     }
     if (!columns.has('banner')) {
       this.db.exec("ALTER TABLE users ADD COLUMN banner TEXT NOT NULL DEFAULT ''");
+    }
+    // Remember where a track came from so SoundCloud tracks stay playable in
+    // likes, history, playlists and offline lists.
+    for (const table of ['likes', 'history', 'playlist_tracks', 'downloads']) {
+      const existing = new Set(
+        (this.db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((c) => c.name),
+      );
+      if (!existing.has('source')) this.db.exec(`ALTER TABLE ${table} ADD COLUMN source TEXT NOT NULL DEFAULT ''`);
+      if (!existing.has('url')) this.db.exec(`ALTER TABLE ${table} ADD COLUMN url TEXT NOT NULL DEFAULT ''`);
     }
   }
 
@@ -274,12 +289,12 @@ export class Db {
   like(userId: string, t: Track) {
     this.db
       .prepare(
-        `INSERT INTO likes (user_id, video_id, title, artist, duration, thumbnail, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO likes (user_id, video_id, title, artist, duration, thumbnail, source, url, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(user_id, video_id) DO UPDATE SET title=excluded.title, artist=excluded.artist,
-           duration=excluded.duration, thumbnail=excluded.thumbnail`,
+           duration=excluded.duration, thumbnail=excluded.thumbnail, source=excluded.source, url=excluded.url`,
       )
-      .run(userId, t.id, t.title, t.artist, Math.round(t.duration), t.thumbnail, now());
+      .run(userId, t.id, t.title, t.artist, Math.round(t.duration), t.thumbnail, t.source || '', t.url || '', now());
   }
 
   unlike(userId: string, videoId: string) {
@@ -298,17 +313,19 @@ export class Db {
   recordPlay(userId: string, t: Track) {
     this.db
       .prepare(
-        `INSERT INTO history (user_id, video_id, title, artist, duration, thumbnail, played_at, play_count)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+        `INSERT INTO history (user_id, video_id, title, artist, duration, thumbnail, source, url, played_at, play_count)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
          ON CONFLICT(user_id, video_id) DO UPDATE SET
            played_at = excluded.played_at,
            play_count = history.play_count + 1,
            title = excluded.title,
            artist = excluded.artist,
            duration = excluded.duration,
-           thumbnail = excluded.thumbnail`,
+           thumbnail = excluded.thumbnail,
+           source = excluded.source,
+           url = excluded.url`,
       )
-      .run(userId, t.id, t.title, t.artist, Math.round(t.duration), t.thumbnail, now());
+      .run(userId, t.id, t.title, t.artist, Math.round(t.duration), t.thumbnail, t.source || '', t.url || '', now());
   }
 
   history(userId: string, limit = 50): HistoryItem[] {
@@ -418,11 +435,11 @@ export class Db {
       .get(playlistId) as Row;
     this.db
       .prepare(
-        `INSERT INTO playlist_tracks (playlist_id, video_id, title, artist, duration, thumbnail, position, added_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO playlist_tracks (playlist_id, video_id, title, artist, duration, thumbnail, source, url, position, added_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(playlist_id, video_id) DO NOTHING`,
       )
-      .run(playlistId, t.id, t.title, t.artist, Math.round(t.duration), t.thumbnail, Number(next.pos), now());
+      .run(playlistId, t.id, t.title, t.artist, Math.round(t.duration), t.thumbnail, t.source || '', t.url || '', Number(next.pos), now());
     this.db.prepare('UPDATE playlists SET updated_at = ? WHERE id = ?').run(now(), playlistId);
     return this.playlist(userId, playlistId);
   }
@@ -442,13 +459,13 @@ export class Db {
   saveDownload(userId: string, t: Track, filePath: string, size: number) {
     this.db
       .prepare(
-        `INSERT INTO downloads (user_id, video_id, title, artist, duration, thumbnail, file_path, size, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO downloads (user_id, video_id, title, artist, duration, thumbnail, source, url, file_path, size, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(user_id, video_id) DO UPDATE SET file_path=excluded.file_path, size=excluded.size,
            created_at=excluded.created_at, title=excluded.title, artist=excluded.artist,
-           duration=excluded.duration, thumbnail=excluded.thumbnail`,
+           duration=excluded.duration, thumbnail=excluded.thumbnail, source=excluded.source, url=excluded.url`,
       )
-      .run(userId, t.id, t.title, t.artist, Math.round(t.duration), t.thumbnail, filePath, size, now());
+      .run(userId, t.id, t.title, t.artist, Math.round(t.duration), t.thumbnail, t.source || '', t.url || '', filePath, size, now());
   }
 
   downloads(userId: string): DownloadItem[] {

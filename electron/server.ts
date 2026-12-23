@@ -238,6 +238,9 @@ function sanitizeTrack(value: any): Track | null {
   const channelName = String(value.channelName || '').slice(0, 200).trim();
   const source = value.source === 'soundcloud' ? 'soundcloud' : undefined;
   const sourceUrl = source ? String(value.url || '').slice(0, 500) : '';
+  const validSoundCloudUrl =
+    /^https:\/\/(?:www\.)?soundcloud\.com\//i.test(sourceUrl) ||
+    /^https:\/\/api\.soundcloud\.com\/tracks\/\d+$/i.test(sourceUrl);
   return {
     id,
     title,
@@ -247,9 +250,9 @@ function sanitizeTrack(value: any): Track | null {
     ...(channelId ? { channelId } : {}),
     ...(channelName ? { channelName } : {}),
     ...(value.verified === true ? { verified: true } : {}),
-    // Only our own SoundCloud permalinks are ever passed to yt-dlp.
+    // Only our own SoundCloud permalinks or track API URLs are ever passed to yt-dlp.
     ...(source ? { source } : {}),
-    ...(source && /^https:\/\/(?:www\.)?soundcloud\.com\//i.test(sourceUrl) ? { url: sourceUrl } : {}),
+    ...(source && validSoundCloudUrl ? { url: sourceUrl } : {}),
   };
 }
 
@@ -502,7 +505,7 @@ export function createApiServer(ctx: ServerContext) {
     }
   }
 
-  const HLS_HOST = /\.soundcloud\.cloud$/i;
+  const HLS_HOST = /(?:\.soundcloud\.cloud|\.sndcdn\.com)$/i;
 
   function hlsLink(absolute: string, videoId: string, token: string): string {
     return `/hls/${videoId}?u=${encodeURIComponent(absolute)}&token=${encodeURIComponent(token)}`;
@@ -516,10 +519,15 @@ export function createApiServer(ctx: ServerContext) {
     const permalink = url.searchParams.get('url') || '';
     let target = url.searchParams.get('u') || '';
     if (!target) {
-      if (!/^https:\/\/(?:www\.)?soundcloud\.com\//i.test(permalink)) {
+      const fallback = /^\d{7,12}$/.test(videoId) ? `https://api.soundcloud.com/tracks/${videoId}` : '';
+      const link = permalink || fallback;
+      if (
+        !/^https:\/\/(?:www\.)?soundcloud\.com\//i.test(link) &&
+        !/^https:\/\/api\.soundcloud\.com\/tracks\/\d+$/i.test(link)
+      ) {
         throw new HttpError(400, 'Некорректная ссылка SoundCloud');
       }
-      target = await ytdlp.resolveStream(videoId, 'soundcloud', permalink);
+      target = await ytdlp.resolveStream(videoId, 'soundcloud', link);
     }
     let parsed: URL;
     try {

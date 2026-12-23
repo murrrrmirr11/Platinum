@@ -218,5 +218,17 @@ export const api = {
     return `${API_BASE}/hls/${encodeURIComponent(track.id)}${query ? `?${query}` : ''}`;
   },
 
+  /** Read the server's explanation when the audio element fails to load a stream. */
+  streamError: async (url: string): Promise<string | null> => {
+    try {
+      const res = await fetch(url, { headers: { range: 'bytes=0-1023' }, signal: AbortSignal.timeout(12_000) });
+      if (res.ok) return null;
+      const data = await res.json().catch(() => null);
+      return data?.error ? String(data.error) : `Ошибка потока ${res.status}`;
+    } catch {
+      return null;
+    }
+  },
+
   user: (): User | null => null,
 };
