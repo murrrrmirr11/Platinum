@@ -1,15 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { AtSign, Check, Eye, EyeOff, Lock, Sparkles, Trash2, User } from 'lucide-react';
+import { AtSign, Check, Lock, Sparkles, User } from 'lucide-react';
 import { useAuthStore } from '../store/auth';
 import { colors, fonts } from '../theme';
 import { Button, Field } from '../components/ui';
+import { RegisteredAccountsList } from '../components/SavedAccounts';
 import { TitleBar } from '../components/TitleBar';
 import { LogoMark, LogoWordmark } from '../components/Logo';
 
 type Mode = 'login' | 'register';
-
-type SavedAccount = { id: string; username: string; displayName: string; updatedAt: number };
 
 function Cover({
   from,
@@ -72,60 +71,13 @@ export function AuthScreen() {
   const [displayName, setDisplayName] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [remember, setRemember] = useState(true);
-  const [saved, setSaved] = useState<SavedAccount[]>([]);
-  const [revealed, setRevealed] = useState<Record<string, string>>({});
-  const [busySaved, setBusySaved] = useState<string | null>(null);
   const submitting = status === 'loading';
   const { width, height } = useWindowDimensions();
   const compact = width < 1180 || height < 760;
 
-  const refreshSaved = async () => {
-    const bridge = window.platinum?.savedAccounts;
-    const list = bridge ? await bridge.list().catch(() => []) : [];
-    setSaved(Array.isArray(list) ? list : []);
-  };
-
-  useEffect(() => {
-    void refreshSaved();
-  }, []);
-
   const rememberLogin = async (name: string, pass: string, shownName: string) => {
     if (!remember || !pass) return;
     await window.platinum?.savedAccounts.save({ username: name, displayName: shownName, password: pass });
-    await refreshSaved();
-  };
-
-  const loginSaved = async (account: SavedAccount) => {
-    if (busySaved) return;
-    setBusySaved(account.id);
-    setLocalError(null);
-    const result = await window.platinum?.savedAccounts.password(account.id);
-    setBusySaved(null);
-    if (!result?.password) {
-      setLocalError('Не удалось расшифровать пароль этого аккаунта');
-      return;
-    }
-    setUsername(account.username);
-    setPassword(result.password);
-    await login(account.username, result.password);
-  };
-
-  const revealSaved = async (account: SavedAccount) => {
-    if (revealed[account.id]) {
-      setRevealed((state) => {
-        const next = { ...state };
-        delete next[account.id];
-        return next;
-      });
-      return;
-    }
-    const result = await window.platinum?.savedAccounts.password(account.id);
-    if (result?.password) setRevealed((state) => ({ ...state, [account.id]: result.password! }));
-  };
-
-  const forgetSaved = async (account: SavedAccount) => {
-    await window.platinum?.savedAccounts.remove(account.id);
-    await refreshSaved();
   };
 
   const dateLabel = useMemo(() => {
@@ -268,79 +220,12 @@ export function AuthScreen() {
               ))}
             </View>
 
-            {mode === 'login' && saved.length > 0 ? (
+            {mode === 'login' ? (
               <View style={{ marginTop: -6, marginBottom: 4, gap: 7 }}>
                 <Text style={{ color: colors.textFaint, fontSize: 8.5, fontWeight: '700', letterSpacing: 2 }}>
-                  СОХРАНЁННЫЕ АККАУНТЫ · {saved.length}
+                  ЗАРЕГИСТРИРОВАННЫЕ АККАУНТЫ
                 </Text>
-                {saved.map((account) => (
-                  <View
-                    key={account.id}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 9,
-                      paddingHorizontal: 10,
-                      paddingVertical: 7,
-                      borderRadius: 11,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      backgroundColor: colors.surface,
-                    }}
-                  >
-                    <Pressable
-                      onPress={() => void loginSaved(account)}
-                      disabled={!!busySaved}
-                      style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9 }}
-                    >
-                      <View
-                        style={{
-                          width: 26,
-                          height: 26,
-                          borderRadius: 8,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: 'var(--accent-soft)',
-                        }}
-                      >
-                        <Text style={{ color: colors.lilac, fontSize: 11, fontWeight: '700' }}>
-                          {(account.displayName || account.username).slice(0, 1).toUpperCase()}
-                        </Text>
-                      </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text numberOfLines={1} style={{ color: colors.text, fontSize: 12, fontWeight: '600' }}>
-                          {account.displayName || account.username}
-                        </Text>
-                        <Text numberOfLines={1} style={{ color: colors.textFaint, fontSize: 9.5, marginTop: 1 }}>
-                          {revealed[account.id] ? revealed[account.id] : `@${account.username}`}
-                        </Text>
-                      </View>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void revealSaved(account)}
-                      className="no-drag"
-                      accessibilityLabel={revealed[account.id] ? 'Скрыть пароль' : 'Показать пароль'}
-                      style={{ padding: 5, borderRadius: 7 }}
-                    >
-                      {revealed[account.id] ? (
-                        <EyeOff size={13} color={colors.textFaint} />
-                      ) : (
-                        <Eye size={13} color={colors.textFaint} />
-                      )}
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void forgetSaved(account)}
-                      className="no-drag"
-                      accessibilityLabel="Удалить из сохранённых"
-                      style={{ padding: 5, borderRadius: 7 }}
-                    >
-                      <Trash2 size={13} color={colors.textFaint} />
-                    </Pressable>
-                  </View>
-                ))}
-                <Text style={{ color: colors.textFaint, fontSize: 9, lineHeight: 14 }}>
-                  Тапни по аккаунту, чтобы войти. Пароли зашифрованы через Windows и хранятся только на этом ПК.
-                </Text>
+                <RegisteredAccountsList />
               </View>
             ) : null}
 

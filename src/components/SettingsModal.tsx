@@ -51,7 +51,7 @@ import { useUiStore } from '../store/ui';
 import { colors } from '../theme';
 import { Avatar, Button, Field, IconButton, Modal } from './ui';
 import { LogoLockup, LogoMark } from './Logo';
-import { SavedAccountsList } from './SavedAccounts';
+import { RegisteredAccountsList } from './SavedAccounts';
 
 type Tab = 'appearance' | 'player' | 'layout' | 'effects' | 'motion' | 'engine' | 'discord' | 'data' | 'account' | 'about';
 
@@ -1520,8 +1520,8 @@ function AccountTab() {
           }}
         />
       </Section>
-      <Section title="Сохранённые аккаунты" hint="Чужие зарегистрированные аккаунты этого компьютера — вход в один клик.">
-        <SavedAccountsList />
+      <Section title="Зарегистрированные аккаунты" hint="Все, кто создал аккаунт на этом компьютере — вход в один клик.">
+        <RegisteredAccountsList />
       </Section>
     </>
   );

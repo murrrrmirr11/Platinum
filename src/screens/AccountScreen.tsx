@@ -27,7 +27,7 @@ import { useUiStore } from '../store/ui';
 import { colors, fonts } from '../theme';
 import { fmtMinutes, pluralRu } from '../lib/format';
 import { Avatar, Button, Field, IconButton, Modal, ModalHeader, Skeleton, Slider } from '../components/ui';
-import { SavedAccountsList } from '../components/SavedAccounts';
+import { RegisteredAccountsList } from '../components/SavedAccounts';
 
 const ACCENTS = ['#C9B8FF', '#B9E6C9', '#F3C9B8', '#B8D8F3', '#E8D7A8', '#F0B8C8'];
 
@@ -656,10 +656,10 @@ export function AccountScreen() {
         <Modal onClose={() => setAccountsOpen(false)} width={470}>
           <ModalHeader
             title="Аккаунты"
-            subtitle="Чужие зарегистрированные аккаунты на этом компьютере — вход в один клик."
+            subtitle="Все, кто зарегистрировался на этом компьютере."
             onClose={() => setAccountsOpen(false)}
           />
-          <SavedAccountsList onSwitched={() => setAccountsOpen(false)} />
+          <RegisteredAccountsList onSwitched={() => setAccountsOpen(false)} />
         </Modal>
       ) : null}
     </>
