@@ -1,6 +1,6 @@
 {
   "name": "platinum",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Platinum — локальный музыкальный плеер для Linux на Electron и React Native Web",
   "homepage": "https://github.com/onyxalr/Platinum",

@@ -6,6 +6,7 @@ import { Db } from './db';
 import { YtDlp } from './ytdlp';
 import { createApiServer } from './server';
 import { detectTor, getProxyUrl, initProxy, setProxyUrl, testProxy } from './proxy';
+import { SavedAccounts } from './savedAccounts';
 import { SPLASH_URL } from './splash';
 import { Client as DiscordClient } from '@xhayper/discord-rpc';
 
@@ -51,6 +52,7 @@ let splashTimer: NodeJS.Timeout | null = null;
 const SPLASH_MIN_MS = 1500;
 const SPLASH_MAX_MS = 12_000;
 let db: Db | null = null;
+let savedAccounts: SavedAccounts | null = null;
 let api: Awaited<ReturnType<typeof createApiServer>> | null = null;
 
 type DiscordConfig = { clientId: string; enabled: boolean };
@@ -380,6 +382,30 @@ function registerIpc() {
     }
   });
 
+  ipcMain.handle('accounts:saved:list', () => savedAccounts?.list() ?? []);
+  ipcMain.handle('accounts:saved:can-store', () => savedAccounts?.canStore() ?? false);
+  ipcMain.handle('accounts:saved:save', (_event, input: unknown) => {
+    if (!savedAccounts) return { ok: false, error: 'Хранилище недоступно' };
+    const value = (input || {}) as { userId?: string; username?: string; displayName?: string; password?: string };
+    try {
+      const account = savedAccounts.save({
+        userId: typeof value.userId === 'string' ? value.userId : undefined,
+        username: String(value.username || ''),
+        displayName: String(value.displayName || ''),
+        password: String(value.password || ''),
+      });
+      return { ok: true, account };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Не удалось сохранить аккаунт' };
+    }
+  });
+  ipcMain.handle('accounts:saved:remove', (_event, id: unknown) => ({
+    ok: typeof id === 'string' ? (savedAccounts?.remove(id) ?? false) : false,
+  }));
+  ipcMain.handle('accounts:saved:password', (_event, id: unknown) => ({
+    password: typeof id === 'string' ? (savedAccounts?.password(id) ?? null) : null,
+  }));
+
   ipcMain.handle('app:get-proxy', () => ({ url: getProxyUrl() }));
   ipcMain.handle('app:set-proxy', (_event, url: unknown) => {
     const saved = setProxyUrl(url);
@@ -508,6 +534,7 @@ app.whenReady().then(async () => {
   fs.mkdirSync(downloadsDir, { recursive: true });
 
   db = new Db(path.join(userData, 'platinum.db'));
+  savedAccounts = new SavedAccounts(userData);
   initProxy(userData);
   const resourcesDir = app.isPackaged ? process.resourcesPath : app.getAppPath();
   const ytdlp = new YtDlp(userData, resourcesDir);

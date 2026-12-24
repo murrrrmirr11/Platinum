@@ -38,6 +38,22 @@ const api = {
   showItem: (target: string) => ipcRenderer.invoke('app:show-item', target),
   pickImage: () => ipcRenderer.invoke('app:pick-image') as Promise<string | null>,
   exportAccounts: () => ipcRenderer.invoke('app:export-accounts') as Promise<{ ok: boolean; path?: string; canceled?: boolean; error?: string }>,
+  savedAccounts: {
+    list: () =>
+      ipcRenderer.invoke('accounts:saved:list') as Promise<
+        Array<{ id: string; username: string; displayName: string; updatedAt: number }>
+      >,
+    canStore: () => ipcRenderer.invoke('accounts:saved:can-store') as Promise<boolean>,
+    save: (input: { userId?: string; username: string; displayName: string; password: string }) =>
+      ipcRenderer.invoke('accounts:saved:save', input) as Promise<{
+        ok: boolean;
+        account?: { id: string; username: string; displayName: string; updatedAt: number };
+        error?: string;
+      }>,
+    remove: (id: string) => ipcRenderer.invoke('accounts:saved:remove', id) as Promise<{ ok: boolean }>,
+    password: (id: string) =>
+      ipcRenderer.invoke('accounts:saved:password', id) as Promise<{ password: string | null }>,
+  },
   proxy: {
     get: () => ipcRenderer.invoke('app:get-proxy') as Promise<{ url: string }>,
     set: (url: string) => ipcRenderer.invoke('app:set-proxy', url) as Promise<{ ok: boolean; url?: string; error?: string }>,

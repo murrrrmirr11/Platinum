@@ -26,7 +26,8 @@ import { useRuntimeStore } from '../store/runtime';
 import { useUiStore } from '../store/ui';
 import { colors, fonts } from '../theme';
 import { fmtMinutes, pluralRu } from '../lib/format';
-import { Avatar, Button, Field, IconButton, Skeleton, Slider } from '../components/ui';
+import { Avatar, Button, Field, IconButton, Modal, ModalHeader, Skeleton, Slider } from '../components/ui';
+import { SavedAccountsList } from '../components/SavedAccounts';
 
 const ACCENTS = ['#C9B8FF', '#B9E6C9', '#F3C9B8', '#B8D8F3', '#E8D7A8', '#F0B8C8'];
 
@@ -92,6 +93,7 @@ export function AccountScreen() {
   const [accounts, setAccounts] = useState<User[]>([]);
   const [devHover, setDevHover] = useState(false);
   const [artBusy, setArtBusy] = useState<'avatar' | 'banner' | null>(null);
+  const [accountsOpen, setAccountsOpen] = useState(false);
   const [avatarSize, setAvatarSize] = useState<number>(() => {
     try {
       const v = Number(localStorage.getItem('platinum.avatarSize'));
@@ -217,6 +219,7 @@ export function AccountScreen() {
             : 'Проверка…';
 
   return (
+    <>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 36, paddingTop: 28, paddingBottom: 52 }} className="screen-scroll no-scrollbar">
       <Text style={{ color: colors.textFaint, fontSize: 9.5, fontWeight: '700', letterSpacing: 2.1, marginBottom: 9 }}>АККАУНТ</Text>
       <Text className="display" style={{ color: colors.text, fontSize: 44, letterSpacing: -1.3 }}>
@@ -335,6 +338,14 @@ export function AccountScreen() {
         </View>
 
         <View style={{ alignItems: 'flex-end', gap: 8 }}>
+          <Button
+            label="Аккаунты"
+            icon={Users}
+            variant="soft"
+            small
+            onPress={() => setAccountsOpen(true)}
+            style={bannerButtonStyle}
+          />
           <Button
             label="Экспорт списка"
             icon={FolderOpen}
@@ -640,5 +651,17 @@ export function AccountScreen() {
         {'\n'}Музыка доступна только для личного прослушивания.
       </Text>
     </ScrollView>
+
+      {accountsOpen ? (
+        <Modal onClose={() => setAccountsOpen(false)} width={470}>
+          <ModalHeader
+            title="Аккаунты"
+            subtitle="Чужие зарегистрированные аккаунты на этом компьютере — вход в один клик."
+            onClose={() => setAccountsOpen(false)}
+          />
+          <SavedAccountsList onSwitched={() => setAccountsOpen(false)} />
+        </Modal>
+      ) : null}
+    </>
   );
 }
